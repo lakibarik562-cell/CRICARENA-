@@ -229,6 +229,18 @@ th{background:#f0f9ff;color:var(--pri);font-weight:800}
     <h3 style="color:var(--red);margin-bottom:8px">Wicket Details</h3>
     <label>Out Type</label>
     <select id="wType"><option>Bowled</option><option>Caught</option><option>Stumping</option><option>Run Out</option><option>Hit Wicket</option></select>
+     <label>Who got Out?</label>
+ <select id="wWho">
+   <option value="striker">Striker (On Strike)</option>
+   <option value="nonStriker">Non-Striker</option>
+ </select>
+ <label>Runs Completed Before Out (for Run Out)</label>
+ <select id="wRuns">
+   <option value="0">0 Runs</option>
+   <option value="1">1 Run</option>
+   <option value="2">2 Runs</option>
+   <option value="3">3 Runs</option>
+ </select>
     <label>Helper / Fielder / Keeper (optional)</label>
     <input id="wHelp" placeholder="e.g. Rahul">
     <label>New Batsman Name</label>
@@ -416,7 +428,7 @@ function addAlert(badge,en,hi){
 }
 
 function authUI(){$('admBox').classList.toggle('hide',!isAdmin);$('inBtn').classList.toggle('hide',isAdmin);$('outBtn').classList.toggle('hide',!isAdmin);$('rstWrap').classList.toggle('hide',!(isAdmin&&localStorage.getItem('gpl_reset_backup')));draw()}
-function doLogin(){if($('lM').value.trim()==='9999999999'&&$('lP').value.trim()==='admin123'){isAdmin=true;localStorage.setItem('gpl_adm','1');$('lMod').classList.add('hide');authUI()}else alert('Wrong ID or Password')}
+function doLogin(){if($('lM').value.trim()==='9999999934'&&$('lP').value.trim()==='admi@n12@3'){isAdmin=true;localStorage.setItem('gpl_adm','1');$('lMod').classList.add('hide');authUI()}else alert('Wrong ID or Password')}
 function logout(){isAdmin=false;localStorage.removeItem('gpl_adm');authUI()}
 
 async function pull(){
@@ -579,19 +591,44 @@ function playRun(rn){
 function openW(){if(S.state.isFinal)return alert('Match is Finished!');$('wMod').classList.remove('hide')}
 function confirmW(){
   clearResetBak();
-  snap();ens();const x=S.state,tp=$('wType').value,hlp=$('wHelp').value.trim(),nb=$('wNew').value.trim()||`Batter ${S.wickets+3}`;
-  S.wickets++;S.balls++;const outName=x.striker,bwl=x.bowler;x.batters[outName].b++;x.batters[outName].o=tp+(hlp?` (${hlp})`:'');
-  x.bowlers[bwl].b++;if(tp!=='Run Out'){x.bowlers[bwl].w++;x.streakW=(x.streakW||0)+1}else x.streakW=0;
+  snap();ens();
+  const x=S.state,tp=$('wType').value,hlp=$('wHelp').value.trim(),nb=$('wNew').value.trim()||`Batter ${S.wickets+3}`;
+  const who=$('wWho')?$('wWho').value:'striker';
+  const rn=+$('wRuns')?.value||0;
+
+  S.wickets++;S.balls++;
+  const strikerName=x.striker,nonStrikerName=x.nonStriker,bwl=x.bowler;
+  const outName=who==='nonStriker'?nonStrikerName:strikerName;
+
+  x.batters[strikerName].b++;
+  if(rn>0){
+    S.runs+=rn;
+    x.batters[strikerName].r+=rn;
+    x.bowlers[bwl].r+=rn;
+    x.overRuns=(x.overRuns||0)+rn;
+  }
+
+  x.batters[outName].o=tp+(hlp?` (${hlp})`:'');
+  x.bowlers[bwl].b++;
+  if(tp!=='Run Out'){x.bowlers[bwl].w++;x.streakW=(x.streakW||0)+1}else x.streakW=0;
   x.fow.push(`${S.wickets}-${S.runs} (${outName}, ${Math.floor(S.balls/6)}.${S.balls%6})`);
-  S.is_free_hit=false;S.history.push({l:'W',w:true,e:false});
-  addComm('W','w',genComm('W',0,outName,bwl,tp,hlp,false));
+  S.is_free_hit=false;
+  S.history.push({l:rn?`${rn}+W`:'W',w:true,e:false});
+  addComm(rn?`${rn}+W`:'W','w',genComm('W',rn,outName,bwl,tp,hlp,false));
   if(x.streakW===2)addAlert('HT',`HAT-TRICK BALL! All eyes on ${bwl}!`,`HAT-TRICK BALL! ${bwl} ki agli ball par sabki nazar!`);
+
   if($('eCommNote'))$('eCommNote').value='';
   $('wMod').classList.add('hide');$('wHelp').value='';$('wNew').value='';
-  if(S.wickets<((x.soCount||0)>0?2:10))x.striker=nb;
+  if($('wWho'))$('wWho').value='striker';
+  if($('wRuns'))$('wRuns').value='0';
+
+  if(S.wickets<((x.soCount||0)>0?2:10)){
+    if(who==='nonStriker')x.nonStriker=nb;
+    else x.striker=nb;
+  }
   ens();setMode('NORM');setDeliv('Normal');checkEndOrOver();push();
 }
-
+  
 function drawComm(){
   const list=(S.state?.comm||[]).slice().reverse();
   if(!list.length){$('commFeed').innerHTML='<p style="font-size:.8rem;color:var(--mut)">Commentary will appear here ball by ball...</p>';return}
